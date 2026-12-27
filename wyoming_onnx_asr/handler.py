@@ -3,8 +3,10 @@
 import asyncio
 import logging
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
+import numpy.typing as npt
 from onnx_asr.adapters import AsrAdapter
 from wyoming.asr import Transcribe, Transcript
 from wyoming.audio import AudioChunk, AudioStop
@@ -12,10 +14,15 @@ from wyoming.event import Event
 from wyoming.info import Describe, Info
 from wyoming.server import AsyncEventHandler
 
+if TYPE_CHECKING:
+    from onnx_asr.utils import SampleRates
+
 _LOGGER = logging.getLogger(__name__)
 
 
-def _pcm_to_float32(audio: bytes, sample_width: int, channels: int) -> np.ndarray:
+def _pcm_to_float32(
+    audio: bytes, sample_width: int, channels: int
+) -> npt.NDArray[np.float32]:
     """Convert little-endian PCM audio bytes to mono float32 samples."""
     if sample_width == 1:
         waveform = np.frombuffer(audio, dtype=np.uint8).astype(np.float32) / 128.0 - 1.0
@@ -190,7 +197,9 @@ class NemoAsrEventHandler(AsyncEventHandler):
                         f"Starting transcription with model for language '{lang}'"
                     )
                     text = model.adapter.recognize(
-                        waveform, language=lang, sample_rate=sample_rate
+                        waveform,
+                        language=lang,
+                        sample_rate=cast("SampleRates", sample_rate),
                     )
                     _LOGGER.info(
                         f"Transcription completed successfully for language '{lang}'"

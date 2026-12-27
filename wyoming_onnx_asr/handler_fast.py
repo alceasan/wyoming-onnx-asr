@@ -33,6 +33,7 @@ import logging
 import os
 import time
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 from wyoming.asr import Transcribe, Transcript, TranscriptChunk
@@ -42,6 +43,9 @@ from wyoming.info import Describe, Info
 from wyoming.server import AsyncEventHandler
 
 from .handler import ModelEntry, _pcm_to_float32
+
+if TYPE_CHECKING:
+    from onnx_asr.utils import SampleRates
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -304,9 +308,12 @@ class NemoAsrEventHandler(AsyncEventHandler):
         assert self._audio_width is not None and self._audio_channels is not None
         waveform = _pcm_to_float32(pcm, self._audio_width, self._audio_channels)
         model, lang, rate = self._model, self._lang, self._audio_rate
+        sample_rate = cast("SampleRates", rate)
         async with self.model_lock:
             text = await asyncio.to_thread(
-                model.adapter.recognize, waveform, language=lang, sample_rate=rate
+                lambda: model.adapter.recognize(
+                    waveform, language=lang, sample_rate=sample_rate
+                )
             )
         return text if isinstance(text, str) else str(text)
 
@@ -339,11 +346,14 @@ class NemoAsrEventHandler(AsyncEventHandler):
         frame = self._frame_bytes()
         if not frame:
             return False
+        assert self._audio_rate is not None
+        assert self._audio_width is not None
+        assert self._audio_channels is not None
         guard_bytes = (
             int(self.silence_guard * self._audio_rate)
             * self._audio_width
             * self._audio_channels
-        )  # type: ignore[operator]
+        )
         start = max(0, partial_end - guard_bytes)
         start -= start % frame
         threshold = max(self.silence_rms, self.silence_ratio * self._peak_frame_rms)

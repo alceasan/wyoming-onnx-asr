@@ -79,7 +79,8 @@ GPU images (`-gpu`, `-gpu-tensorrt`) are still built from the same workflows as 
 
 ## Models
 
-Any name accepted by [onnx-asr](https://github.com/istupakov/onnx-asr?tab=readme-ov-file#supported-model-names)
+Uses [onnx-asr](https://github.com/istupakov/onnx-asr) 0.13.0. Any name accepted by
+[onnx-asr](https://github.com/istupakov/onnx-asr?tab=readme-ov-file#supported-model-names)
 works, including Hugging Face repo ids. Models are downloaded on first start into
 `ONNX_ASR_MODEL_DIR` (default `/data`), one subdirectory per model.
 
@@ -87,12 +88,21 @@ works, including Hugging Face repo ids. Models are downloaded on first start int
 |---|---|---|
 | `nemo-parakeet-tdt-0.6b-v3` | 25 European languages | Default recommendation. Punctuation and capitalisation, ~0.3–0.5 s per command on a modern desktop CPU. |
 | `Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx` | 25 European languages | ONNX export of moondream's post-trained v3: lower WER than the stock export at the same speed. Weights live in `int8/`, `fp16/`, `fp32/` subfolders, so set `WYOMING_ONNX_ASR_HF_SUBDIR=auto` (or `int8`). |
+| `istupakov/canary-180m-flash-onnx` | `en`, `fr`, `de`, `es` | Small Canary encoder–decoder (Flash). Noticeably faster than Parakeet on CPU in tests, with slightly less consistent punctuation/capitalisation. Use `-q int8` and `--default-language es`. |
+| `istupakov/canary-1b-flash-onnx` | `en`, `fr`, `de`, `es` | Larger Canary Flash variant. Similar CPU speed to Parakeet Ultra on short Spanish commands, without a clear accuracy gain in local tests. Its model card points to `istupakov/canary-1b-v2-onnx` for 25 languages. |
 | `nemo-canary-1b-v2` | 25 European languages | Higher accuracy, 2–3× slower, encoder–decoder. |
 | `nemo-parakeet-tdt-0.6b-v2` | English only | Use with `--model-en`. |
 | `onnx-community/whisper-large-v3-turbo` | 99 languages | Much slower on CPU; only if you need a language Parakeet lacks. |
 
 Quantization (`-q int8`) is supported where the model ships int8 files. For Parakeet it roughly halves
 the download and memory without a measurable WER change; speed gains depend on the CPU, so compare.
+For the Canary Flash exports, `int8` is the recommended CPU variant.
+
+Canary models only accept their four language codes (`en`, `fr`, `de`, `es`) and need one to be passed.
+With `--default-language es` both direct requests from Home Assistant and requests without a language
+are transcribed in Spanish (`target_language` defaults to `language`). Repos whose ONNX files live at
+the root, such as `istupakov/canary-*`, work even if `WYOMING_ONNX_ASR_HF_SUBDIR` is still set for
+another model.
 
 ### Model selection rules
 
@@ -153,7 +163,7 @@ Cost: two to four extra decodes per utterance while the user is speaking, when t
 |---|---|---|
 | `ONNX_ASR_MODEL_DIR` | `/data` | Model cache directory |
 | `WYOMING_ONNX_ASR_DEFAULT_LANGUAGE` | `en` | See `--default-language` |
-| `WYOMING_ONNX_ASR_HF_SUBDIR` | *(unset)* | For HF repos that keep ONNX files in a subfolder: `int8`, `fp16`, … or `auto` (= the `-q` value, `fp32` if unset). Ignored for plain model names. |
+| `WYOMING_ONNX_ASR_HF_SUBDIR` | *(unset)* | For HF repos that keep ONNX files in a subfolder: `int8`, `fp16`, … or `auto` (= the `-q` value, `fp32` if unset). Ignored for plain model names and repos whose files are at the root (e.g. `istupakov/canary-*`). |
 | `WYOMING_ONNX_ASR_WARMUP` | `true` | Run a dummy decode after loading |
 | `WYOMING_ONNX_ASR_PARTIALS` | `true` | Enable background partials / early final |
 | `WYOMING_ONNX_ASR_PARTIAL_INTERVAL` | `1.0` | Seconds of new audio between partials |

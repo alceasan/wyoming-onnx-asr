@@ -30,14 +30,55 @@ def _env_flag(name: str, default: bool) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _repo_has_subfolder(model_name: str, model_path: str | None, subdir: str) -> bool:
+    """Return whether a Hugging Face repo actually uses ``subdir/``.
+
+    Repositories such as Olicorne/* keep the ONNX weights under a precision
+    subfolder, while repositories such as istupakov/canary-* put them at the
+    root even though their ids also contain a slash. The check also inspects
+    an existing local snapshot first so restarts do not need network access.
+    """
+    if model_path:
+        if os.path.isdir(os.path.join(model_path, subdir)):
+            return True
+        if os.path.isfile(os.path.join(model_path, "config.json")):
+            # Local root layout already populated (e.g. a canary-* repo).
+            return False
+    try:
+        from huggingface_hub import HfApi
+    except ImportError:  # pragma: no cover
+        return False
+    try:
+        files = HfApi().list_repo_files(model_name)
+    except Exception as e:  # noqa: BLE001
+        _LOGGER.warning(
+            "Could not inspect layout of %s for subfolder '%s': %s",
+            model_name,
+            subdir,
+            e,
+        )
+        return False
+    return any(path.startswith(f"{subdir}/") for path in files)
+
+
 def _ensure_hf_layout(model_name: str, model_path: str | None, subdir: str) -> None:
     """Fetch a Hugging Face repo that keeps its ONNX files in a precision
     subfolder (e.g. Olicorne/* use ``int8/``) and expose them at the root,
     which is where onnx-asr looks for them. Files are hard-linked (fallback:
     symlink, then copy) so later snapshot_download calls see them in place
     and do not download again.
+
+    Repositories whose files live at the root (e.g. istupakov/canary-*) are
+    left to onnx-asr, even when ``WYOMING_ONNX_ASR_HF_SUBDIR`` is set.
     """
     if not model_path or "/" not in model_name:
+        return
+    if not _repo_has_subfolder(model_name, model_path, subdir):
+        _LOGGER.debug(
+            "%s does not use subfolder '%s/'; loading it with onnx-asr defaults",
+            model_name,
+            subdir,
+        )
         return
     try:
         from huggingface_hub import snapshot_download

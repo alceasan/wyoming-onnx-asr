@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-26
+
+### Changed
+
+- Updated `onnx-asr` to 0.13.0. Requires Python >= 3.11 (matching onnx-asr).
+- Validated CPU `int8` loading/transcription in Spanish with `Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx`,
+  `istupakov/canary-180m-flash-onnx` and `istupakov/canary-1b-flash-onnx`.
+
+### Fixed
+
+- `WYOMING_ONNX_ASR_HF_SUBDIR` is only applied when the Hugging Face repository actually contains that
+  subfolder. Root-layout repo IDs such as `istupakov/canary-*-flash-onnx` no longer fail when the
+  variable is set for an `Olicorne/*` model.
+
 ## [0.7.0] - 2026-11-08
 
 First release maintained in the `alceasan` fork (upstream `tboby/wyoming-onnx-asr` is inactive).
