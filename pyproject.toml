@@ -1,6 +1,6 @@
 [project]
 name = "wyoming-onnx-asr"
-version = "0.8.0"
+version = "0.8.1"
 description = "Wyoming Server for ONNX ASR"
 readme = "README.md"
 requires-python = ">=3.11.0,<3.14"
@@ -20,7 +20,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
-    "wyoming>=1.5.3",
+    "wyoming>=1.11.0",
     "onnx-asr[hub]==0.13.0",
 ]
 
